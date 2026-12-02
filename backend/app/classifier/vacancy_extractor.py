@@ -182,39 +182,53 @@ def _extract_service_group_level(text: str) -> tuple[str | None, str | None, str
     return service, group, level
 
 
+MAX_PLAUSIBLE_SEATS = 50_000
+
+
+def _parse_bounded_seat_int(raw: str | None) -> int | None:
+    if not raw:
+        return None
+    try:
+        val = int(raw)
+    except ValueError:
+        return None
+    if 0 < val <= MAX_PLAUSIBLE_SEATS:
+        return val
+    return None
+
+
 def _extract_seat_counts(text: str) -> tuple[int | None, int | None, dict[str, int]]:
     ascii_text = to_ascii_digits(normalize_unicode_text(text))
     inclusive: dict[str, int] = {}
 
     open_match = re.search(
-        r"(?:खुला|Open)\s*[:.\-\(\s]*(\d+)", ascii_text, re.IGNORECASE
+        r"(?:खुला|Open)\s*[:.\-\(\s]*(\d{1,5})\b", ascii_text, re.IGNORECASE
     )
-    open_seats = int(open_match.group(1)) if open_match else None
+    open_seats = _parse_bounded_seat_int(open_match.group(1)) if open_match else None
 
     inclusive_patterns = (
-        ("women", r"(?:महिला|Women|Female)\s*[:.\-\(\s]*(\d+)"),
-        ("adivasi_janajati", r"(?:आ\.?ज\.?|आदिवासी\s*जनजाति|Adivasi\s*Janajati)\s*[:.\-\(\s]*(\d+)"),
-        ("madhesi", r"(?:मधेसी|मधेशी|Madhesi)\s*[:.\-\(\s]*(\d+)"),
-        ("dalit", r"(?:दलित|Dalit)\s*[:.\-\(\s]*(\d+)"),
-        ("disabled", r"(?:अपाङ्ग|अपांग|Disabled)\s*[:.\-\(\s]*(\d+)"),
-        ("backward_area", r"(?:पिछडिएको\s*क्षेत्र|Backward\s*Area)\s*[:.\-\(\s]*(\d+)"),
+        ("women", r"(?:महिला|Women|Female)\s*[:.\-\(\s]*(\d{1,5})\b"),
+        ("adivasi_janajati", r"(?:आ\.?ज\.?|आदिवासी\s*जनजाति|Adivasi\s*Janajati)\s*[:.\-\(\s]*(\d{1,5})\b"),
+        ("madhesi", r"(?:मधेसी|मधेशी|Madhesi)\s*[:.\-\(\s]*(\d{1,5})\b"),
+        ("dalit", r"(?:दलित|Dalit)\s*[:.\-\(\s]*(\d{1,5})\b"),
+        ("disabled", r"(?:अपाङ्ग|अपांग|Disabled)\s*[:.\-\(\s]*(\d{1,5})\b"),
+        ("backward_area", r"(?:पिछडिएको\s*क्षेत्र|Backward\s*Area)\s*[:.\-\(\s]*(\d{1,5})\b"),
     )
     for key, pat in inclusive_patterns:
         m = re.search(pat, ascii_text, re.IGNORECASE)
         if m:
-            inclusive[key] = int(m.group(1))
+            parsed = _parse_bounded_seat_int(m.group(1))
+            if parsed is not None:
+                inclusive[key] = parsed
 
     total_match = re.search(
-        r"(?:जम्मा\s*(?:माग\s*)?पद(?:\s*सङ्ख्या)?|Total\s*(?:Vacancies|Posts|Seats))\s*[:.\-]?\s*(\d+)",
+        r"(?:जम्मा\s*(?:माग\s*)?पद(?:\s*सङ्ख्या)?|Total\s*(?:Vacancies|Posts|Seats))\s*[:.\-]?\s*(\d{1,5})\b",
         ascii_text,
         re.IGNORECASE,
     )
-    if total_match:
-        total_seats: int | None = int(total_match.group(1))
-    elif open_seats is not None or inclusive:
+    total_seats = _parse_bounded_seat_int(total_match.group(1)) if total_match else None
+    if total_seats is None and (open_seats is not None or inclusive):
         total_seats = (open_seats or 0) + sum(inclusive.values())
-    else:
-        total_seats = None
 
     return total_seats, open_seats, inclusive
 

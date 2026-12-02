@@ -431,3 +431,17 @@ def test_free_tier_quota_warnings() -> None:
         repo_is_public=False,
     )
     assert len(private_heavy.warnings) == 4
+
+
+def test_seat_count_rejects_int64_overflow_garbled_digits() -> None:
+    """Ensure 20-digit barcode/garbled strings never leak into Firestore integer fields."""
+    report, _ = analyze_document(
+        title="कम्प्युटर अपरेटर विज्ञापन",
+        extracted_text_override=(
+            "खुला 11101011101101011010 महिला 99999999999999999999 जम्मा पद 11101011101101011010"
+        ),
+        publishing_commission="Province Public Service Commission, Gandaki Province",
+    )
+    assert report.extracted_fields.open_seats is None
+    assert report.extracted_fields.total_advertised_seats is None
+    assert report.extracted_fields.inclusive_category_seats == {}

@@ -121,10 +121,23 @@ class GiwmsCategoryCrawler(BaseSourceCrawler):
     def discover_notices(self, max_items: int | None = None) -> list[RawNoticeEntry]:
         entries: list[RawNoticeEntry] = []
         seen_keys: set[tuple[str, str]] = set()
+        succeeded_pages = 0
+        last_exc: Exception | None = None
 
         for category_url in self.config.notice_page_urls:
-            resp = self.http.get(category_url)
-            resp.raise_for_status()
+            try:
+                resp = self.http.get(category_url)
+                resp.raise_for_status()
+            except requests.RequestException as exc:
+                last_exc = exc
+                logger.warning(
+                    "Skipping unavailable GIWMS category %s for %s: %s",
+                    category_url,
+                    self.config.source_id,
+                    exc,
+                )
+                continue
+            succeeded_pages += 1
             parsed_rows = self.parse_category_html(
                 resp.text,
                 category_url=category_url,
@@ -138,5 +151,8 @@ class GiwmsCategoryCrawler(BaseSourceCrawler):
                 entries.append(item)
                 if max_items is not None and len(entries) >= max_items:
                     return entries
+
+        if succeeded_pages == 0 and last_exc is not None:
+            raise last_exc
 
         return entries

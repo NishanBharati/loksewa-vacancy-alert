@@ -83,7 +83,6 @@ OFFICIAL_SOURCES: tuple[SourceConfig, ...] = (
         crawler_type="bagmati_giwms",
         notice_page_urls=(
             "https://ppsc.bagamati.gov.np/category/advertisement--a-s--a--khulla--and-inclusive",
-            "https://ppsc.bagamati.gov.np/category/notices",
             "https://ppsc.bagamati.gov.np/category/information-news",
             "https://ppsc.bagamati.gov.np/category/exam-center",
             "https://ppsc.bagamati.gov.np/category/written-examination-results",
