@@ -42,6 +42,8 @@ import { getFirebaseClient } from "@/lib/firebase/client";
 import {
   fetchAdminDashboardSnapshot,
   moderateVacancyRecord,
+  queueAdminTestEmail,
+  queueEmailDeliveryRetry,
 } from "@/lib/firebase/firestore";
 import {
   approveNoticeAndPublishVacancy,
@@ -71,7 +73,9 @@ import type {
 import type {
   AdminUserRecord,
   CrawlRunRecord,
+  EmailDeliveryRecord,
   GovernmentLevel,
+  NoticeAlertType,
   NotificationHistoryRecord,
   SourceRecord,
   VacancyRecord,
@@ -83,6 +87,7 @@ import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SampleDataBanner } from "@/components/common/SampleDataBanner";
 import { DocumentReviewModal } from "@/components/admin/DocumentReviewModal";
+import { EmailNotificationsPanel } from "@/components/admin/EmailNotificationsPanel";
 import { ManualEntryPanel } from "@/components/admin/ManualEntryPanel";
 import { SourceManagementPanel } from "@/components/admin/SourceManagementPanel";
 
@@ -113,6 +118,9 @@ export default function AdminDashboardPage() {
   const [notifications, setNotifications] = useState<
     NotificationHistoryRecord[]
   >(SAMPLE_NOTIFICATION_HISTORY);
+  const [emailDeliveries, setEmailDeliveries] = useState<EmailDeliveryRecord[]>(
+    []
+  );
   const [reviews, setReviews] = useState<FirestoreAdminReviewDoc[]>([]);
   const [usingLiveFirestore, setUsingLiveFirestore] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -150,6 +158,7 @@ export default function AdminDashboardPage() {
         snapshot.logs.length > 0 ||
         snapshot.users.length > 0 ||
         snapshot.notifications.length > 0 ||
+        snapshot.emailDeliveries.length > 0 ||
         snapshot.reviews.length > 0;
 
       if (snapshot.vacancies.length > 0) setRecords(snapshot.vacancies);
@@ -159,6 +168,7 @@ export default function AdminDashboardPage() {
       if (snapshot.users.length > 0) setAdminUsers(snapshot.users);
       if (snapshot.notifications.length > 0)
         setNotifications(snapshot.notifications);
+      setEmailDeliveries(snapshot.emailDeliveries);
       setReviews(snapshot.reviews);
       setUsingLiveFirestore(hasAnyLiveData);
     } catch (err) {
@@ -818,8 +828,9 @@ export default function AdminDashboardPage() {
     },
     {
       id: "notifications",
-      label: t("Notifications", "सूचना इतिहास"),
+      label: t("Email & Alerts", "इमेल तथा अलर्ट"),
       icon: <Bell className="h-4 w-4" />,
+      badge: notifications.length + emailDeliveries.length,
     },
     {
       id: "reviews",
@@ -1433,40 +1444,116 @@ export default function AdminDashboardPage() {
           )}
 
           {activeTab === "notifications" && (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-                    <tr>
-                      <th className="px-4 py-3">{t("Vacancy", "विज्ञापन")}</th>
-                      <th className="px-4 py-3">
-                        {t("Channel & Recipient", "माध्यम")}
-                      </th>
-                      <th className="px-4 py-3">
-                        {t("Sent At", "पठाइएको समय")}
-                      </th>
-                      <th className="px-4 py-3">{t("Delivery", "अवस्था")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs">
-                    {notifications.map((n) => (
-                      <tr key={n.id}>
-                        <td className="px-4 py-3 font-semibold text-slate-900">
-                          {n.vacancy_title}
-                        </td>
-                        <td className="px-4 py-3 text-slate-700">
-                          {n.channel.toUpperCase()} • {n.recipient}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">{n.sent_at}</td>
-                        <td className="px-4 py-3">
-                          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold uppercase text-indigo-800">
-                            {n.status}
-                          </span>
-                        </td>
+            <div className="space-y-6">
+              <EmailNotificationsPanel
+                deliveries={emailDeliveries}
+                defaultTestEmail={user?.email ?? ""}
+                hasLiveAdminAccess={hasLiveAdminAccess}
+                busy={actionBusy}
+                onQueueTestEmail={async (
+                  targetEmail: string,
+                  templateKind: NoticeAlertType
+                ) => {
+                  const { db } = getFirebaseClient();
+                  if (!db || !hasLiveAdminAccess) return;
+                  setActionBusy(true);
+                  setActionError(null);
+                  setActionSuccess(null);
+                  try {
+                    const reqId = await queueAdminTestEmail(db, {
+                      targetEmail,
+                      templateKind,
+                      adminUid: actor.uid,
+                      adminEmail: actor.email,
+                    });
+                    setActionSuccess(
+                      t(
+                        `Queued test email request (${reqId}) for ${targetEmail}. Run the Email Notifications workflow or CLI worker to send.`,
+                        `परीक्षण इमेल अनुरोध (${reqId}) क्यु गरियो।`
+                      )
+                    );
+                    await loadLiveAdminData();
+                  } catch (err) {
+                    setActionError(
+                      err instanceof Error
+                        ? err.message
+                        : "Failed to queue test email."
+                    );
+                  } finally {
+                    setActionBusy(false);
+                  }
+                }}
+                onQueueRetry={async (deliveryId: string) => {
+                  const { db } = getFirebaseClient();
+                  if (!db || !hasLiveAdminAccess) return;
+                  setActionBusy(true);
+                  setActionError(null);
+                  setActionSuccess(null);
+                  try {
+                    const reqId = await queueEmailDeliveryRetry(db, {
+                      deliveryId,
+                      adminUid: actor.uid,
+                      adminEmail: actor.email,
+                    });
+                    setActionSuccess(
+                      t(
+                        `Queued retry request (${reqId}) for failed delivery ${deliveryId}.`,
+                        `पुनः प्रयास अनुरोध (${reqId}) क्यु गरियो।`
+                      )
+                    );
+                    await loadLiveAdminData();
+                  } catch (err) {
+                    setActionError(
+                      err instanceof Error
+                        ? err.message
+                        : "Failed to queue email retry."
+                    );
+                  } finally {
+                    setActionBusy(false);
+                  }
+                }}
+              />
+
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+                <div className="border-b border-slate-200 px-4 py-3">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {t("Combined Telegram & Email Notification Log", "संयुक्त सूचना इतिहास")}
+                  </h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+                    <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+                      <tr>
+                        <th className="px-4 py-3">{t("Vacancy", "विज्ञापन")}</th>
+                        <th className="px-4 py-3">
+                          {t("Channel & Recipient", "माध्यम")}
+                        </th>
+                        <th className="px-4 py-3">
+                          {t("Sent At", "पठाइएको समय")}
+                        </th>
+                        <th className="px-4 py-3">{t("Delivery", "अवस्था")}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {notifications.map((n) => (
+                        <tr key={n.id}>
+                          <td className="px-4 py-3 font-semibold text-slate-900">
+                            {n.vacancy_title}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700">
+                            {n.channel.toUpperCase()} • {n.recipient}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">{n.sent_at}</td>
+                          <td className="px-4 py-3">
+                            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold uppercase text-indigo-800">
+                              {n.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}

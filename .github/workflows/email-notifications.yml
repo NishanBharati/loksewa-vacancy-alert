@@ -1,0 +1,75 @@
+name: Email Notifications (Nodemailer + Gmail SMTP)
+
+on:
+  schedule:
+    # Hourly at :30 to dispatch verified vacancy/notice alerts, admin requests, and retries
+    - cron: "30 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Worker mode (all, vacancies, notices, reminders, admin-requests, test-email)"
+        required: false
+        default: "all"
+      test_email:
+        description: "Recipient email when mode=test-email"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry-run without connecting to Gmail SMTP"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: email-notifications
+  cancel-in-progress: false
+
+jobs:
+  dispatch-email-notifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install email worker dependencies
+        run: npm ci
+
+      - name: Run Nodemailer Gmail SMTP notification worker
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM || secrets.EMAIL_FROM }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          SMTP_HOST: smtp.gmail.com
+          SMTP_PORT: "465"
+          SMTP_SECURE: "true"
+          EMAIL_BATCH_DELAY_MS: "1200"
+          EMAIL_MAX_BATCH_SIZE: "50"
+          EMAIL_MAX_RETRIES: "3"
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+        run: |
+          ARGS="--mode=${{ inputs.mode || 'all' }}"
+          if [ -n "${{ inputs.test_email }}" ]; then
+            ARGS="${ARGS} --to=${{ inputs.test_email }}"
+          fi
+          if [ "${DRY_RUN}" = "true" ]; then
+            node src/cli.js ${ARGS} --dry-run
+          else
+            node src/cli.js ${ARGS} --live
+          fi

@@ -15,6 +15,8 @@ import { NEPAL_PROVINCES } from "@/data/nepalGeography";
 import type {
   FirestoreAdminReviewDoc,
   FirestoreCrawlerLogDoc,
+  FirestoreEmailAdminRequestDoc,
+  FirestoreEmailDeliveryDoc,
   FirestoreNoticeDoc,
   FirestoreNotificationDoc,
   FirestoreSourceDoc,
@@ -26,7 +28,9 @@ import type {
 import type {
   AdminUserRecord,
   CrawlRunRecord,
+  EmailDeliveryRecord,
   GovernmentLevel,
+  NoticeAlertType,
   NoticeCategory,
   NoticeRecord,
   NotificationHistoryRecord,
@@ -37,10 +41,23 @@ import type {
   VerificationStatus,
 } from "@/types/vacancy";
 
+export const ALL_NOTICE_ALERT_TYPES: NoticeAlertType[] = [
+  "new_vacancy",
+  "exam_schedule",
+  "exam_centre",
+  "result",
+  "recommendation",
+  "deadline_reminder",
+];
+
 export const DEFAULT_USER_PREFERENCES: NotificationPreferences = {
   telegram_enabled: false,
   telegram_username: "",
   email_digest_enabled: false,
+  email_enabled: false,
+  email_consent: false,
+  email_verified: false,
+  notice_types: [...ALL_NOTICE_ALERT_TYPES],
   positions: ["computer_operator", "assistant_computer_operator"],
   government_levels: ["federal", "provincial", "local"],
   provinces: NEPAL_PROVINCES.map((p) => p.name_en),
@@ -171,6 +188,7 @@ export interface AuthUserLike {
   uid: string;
   email: string | null;
   displayName: string | null;
+  emailVerified?: boolean;
 }
 
 /**
@@ -195,6 +213,7 @@ export async function ensureUserDocument(
     authUser.displayName?.trim() ||
     safeEmail.split("@")[0] ||
     "Subscriber";
+  const emailVerified = Boolean(authUser.emailVerified);
 
   const newUserDoc: FirestoreUserDoc = {
     uid: authUser.uid,
@@ -204,8 +223,12 @@ export async function ensureUserDocument(
     preferredPositions: [...DEFAULT_USER_PREFERENCES.positions],
     preferredGovernmentLevels: [...DEFAULT_USER_PREFERENCES.government_levels],
     preferredProvinces: [...DEFAULT_USER_PREFERENCES.provinces],
+    preferredNoticeTypes: [...ALL_NOTICE_ALERT_TYPES],
     telegramChatId: "",
     telegramEnabled: false,
+    emailEnabled: false,
+    emailConsent: false,
+    emailVerified,
     createdAt: now,
     updatedAt: now,
   };
@@ -220,11 +243,15 @@ export async function ensureUserDocument(
     preferredPositions: newUserDoc.preferredPositions,
     preferredGovernmentLevels: newUserDoc.preferredGovernmentLevels,
     preferredProvinces: newUserDoc.preferredProvinces,
+    preferredNoticeTypes: [...ALL_NOTICE_ALERT_TYPES],
     telegramChatId: "",
     telegramEnabled: false,
     emailDigestEnabled: false,
+    emailEnabled: false,
+    emailConsent: false,
+    emailVerified,
     deadlineReminderDays: DEFAULT_USER_PREFERENCES.deadline_reminder_days,
-    isActive: true,
+    isActive: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -303,6 +330,12 @@ export async function getUserPreferences(
     ? (subSnap.data() as Partial<FirestoreSubscriptionDoc>)
     : {};
 
+  const emailEnabled =
+    subData.emailEnabled ??
+    subData.emailDigestEnabled ??
+    userData.emailEnabled ??
+    DEFAULT_USER_PREFERENCES.email_digest_enabled;
+
   return {
     telegram_enabled:
       subData.telegramEnabled ??
@@ -312,8 +345,20 @@ export async function getUserPreferences(
       subData.telegramChatId ??
       userData.telegramChatId ??
       DEFAULT_USER_PREFERENCES.telegram_username,
-    email_digest_enabled:
-      subData.emailDigestEnabled ?? DEFAULT_USER_PREFERENCES.email_digest_enabled,
+    email_digest_enabled: emailEnabled,
+    email_enabled: emailEnabled,
+    email_consent:
+      subData.emailConsent ??
+      userData.emailConsent ??
+      DEFAULT_USER_PREFERENCES.email_consent,
+    email_verified:
+      subData.emailVerified ??
+      userData.emailVerified ??
+      DEFAULT_USER_PREFERENCES.email_verified,
+    notice_types:
+      subData.preferredNoticeTypes ??
+      userData.preferredNoticeTypes ??
+      [...ALL_NOTICE_ALERT_TYPES],
     positions: (subData.preferredPositions ??
       userData.preferredPositions ??
       DEFAULT_USER_PREFERENCES.positions) as TargetPosition[],
@@ -332,7 +377,7 @@ export async function getUserPreferences(
 
 /**
  * Persists user notification preferences into both `users/{uid}` and `subscriptions/{uid}`.
- * Never modifies `role`, `uid`, `email`, or `createdAt` on `users/{uid}`.
+ * Keeps Email and Telegram preferences independent and never alters `role`, `uid`, or `email`.
  */
 export async function saveUserPreferences(
   db: Firestore,
@@ -347,12 +392,26 @@ export async function saveUserPreferences(
     await ensureUserDocument(db, authUser);
   }
 
+  const emailEnabled = Boolean(prefs.email_enabled ?? prefs.email_digest_enabled);
+  const emailConsent = Boolean(prefs.email_consent);
+  const emailVerified = Boolean(
+    authUser.emailVerified ?? prefs.email_verified ?? false
+  );
+  const noticeTypes =
+    prefs.notice_types && prefs.notice_types.length > 0
+      ? prefs.notice_types
+      : [...ALL_NOTICE_ALERT_TYPES];
+
   await updateDoc(userRef, {
     preferredPositions: prefs.positions,
     preferredGovernmentLevels: prefs.government_levels,
     preferredProvinces: prefs.provinces,
+    preferredNoticeTypes: noticeTypes,
     telegramChatId: prefs.telegram_username.trim(),
     telegramEnabled: prefs.telegram_enabled,
+    emailEnabled,
+    emailConsent,
+    emailVerified,
     updatedAt: now,
   });
 
@@ -369,11 +428,15 @@ export async function saveUserPreferences(
     preferredPositions: prefs.positions,
     preferredGovernmentLevels: prefs.government_levels,
     preferredProvinces: prefs.provinces,
+    preferredNoticeTypes: noticeTypes,
     telegramChatId: prefs.telegram_username.trim(),
     telegramEnabled: prefs.telegram_enabled,
-    emailDigestEnabled: prefs.email_digest_enabled,
+    emailDigestEnabled: emailEnabled,
+    emailEnabled,
+    emailConsent,
+    emailVerified,
     deadlineReminderDays: prefs.deadline_reminder_days,
-    isActive: prefs.telegram_enabled || prefs.email_digest_enabled,
+    isActive: prefs.telegram_enabled || emailEnabled,
     createdAt,
     updatedAt: now,
   };
@@ -382,7 +445,60 @@ export async function saveUserPreferences(
 }
 
 /**
- * Explicitly unsubscribes/pauses all alerts for the user in Firestore.
+ * Syncs verified email flag from Firebase Auth into `users/{uid}` and `subscriptions/{uid}`.
+ */
+export async function syncEmailVerificationStatus(
+  db: Firestore,
+  uid: string,
+  verified: boolean
+): Promise<void> {
+  const now = new Date().toISOString();
+  await Promise.all([
+    updateDoc(doc(db, "users", uid), {
+      emailVerified: verified,
+      updatedAt: now,
+    }),
+    setDoc(
+      doc(db, "subscriptions", uid),
+      { emailVerified: verified, updatedAt: now },
+      { merge: true }
+    ),
+  ]);
+}
+
+/**
+ * Disables ONLY email alerts while keeping Telegram preferences intact.
+ */
+export async function unsubscribeEmailAlerts(
+  db: Firestore,
+  authUser: AuthUserLike,
+  telegramStillEnabled: boolean
+): Promise<void> {
+  const now = new Date().toISOString();
+  await Promise.all([
+    updateDoc(doc(db, "users", authUser.uid), {
+      emailEnabled: false,
+      emailConsent: false,
+      updatedAt: now,
+    }),
+    setDoc(
+      doc(db, "subscriptions", authUser.uid),
+      {
+        subscriptionId: authUser.uid,
+        userId: authUser.uid,
+        emailEnabled: false,
+        emailDigestEnabled: false,
+        emailConsent: false,
+        isActive: telegramStillEnabled,
+        updatedAt: now,
+      },
+      { merge: true }
+    ),
+  ]);
+}
+
+/**
+ * Explicitly unsubscribes/pauses all alerts (Telegram + Email) for the user in Firestore.
  */
 export async function unsubscribeUserAlerts(
   db: Firestore,
@@ -392,6 +508,8 @@ export async function unsubscribeUserAlerts(
   await Promise.all([
     updateDoc(doc(db, "users", authUser.uid), {
       telegramEnabled: false,
+      emailEnabled: false,
+      emailConsent: false,
       updatedAt: now,
     }),
     setDoc(
@@ -400,7 +518,9 @@ export async function unsubscribeUserAlerts(
         subscriptionId: authUser.uid,
         userId: authUser.uid,
         telegramEnabled: false,
+        emailEnabled: false,
         emailDigestEnabled: false,
+        emailConsent: false,
         isActive: false,
         updatedAt: now,
       },
@@ -453,6 +573,7 @@ export interface AdminDashboardSnapshot {
   logs: CrawlRunRecord[];
   users: AdminUserRecord[];
   notifications: NotificationHistoryRecord[];
+  emailDeliveries: EmailDeliveryRecord[];
   reviews: FirestoreAdminReviewDoc[];
 }
 
@@ -466,6 +587,7 @@ export async function fetchAdminDashboardSnapshot(
     logsSnap,
     usersSnap,
     notificationsSnap,
+    emailDeliveriesSnap,
     reviewsSnap,
   ] = await Promise.all([
     getDocs(query(collection(db, "vacancies"), limit(100))),
@@ -474,6 +596,7 @@ export async function fetchAdminDashboardSnapshot(
     getDocs(query(collection(db, "crawler_logs"), orderBy("executionTime", "desc"), limit(50))),
     getDocs(query(collection(db, "users"), limit(100))),
     getDocs(query(collection(db, "notifications"), orderBy("sentAt", "desc"), limit(50))),
+    getDocs(query(collection(db, "email_deliveries"), orderBy("updatedAt", "desc"), limit(50))),
     getDocs(query(collection(db, "admin_reviews"), orderBy("reviewedAt", "desc"), limit(50))),
   ]);
 
@@ -546,7 +669,7 @@ export async function fetchAdminDashboardSnapshot(
       id: n.notificationId || d.id,
       vacancy_id: n.vacancyId,
       vacancy_title: n.vacancyTitle ?? n.vacancyId,
-      channel: "telegram",
+      channel: n.channel === "email" ? "email" : "telegram",
       recipient: n.userId ?? n.subscriberId ?? "channel",
       sent_at: n.sentAt,
       status:
@@ -559,11 +682,94 @@ export async function fetchAdminDashboardSnapshot(
     };
   });
 
+  const emailDeliveries: EmailDeliveryRecord[] = emailDeliveriesSnap.docs.map((d) => {
+    const ed = d.data() as FirestoreEmailDeliveryDoc;
+    return {
+      id: ed.deliveryId || d.id,
+      recipient_email: ed.recipientEmail,
+      alert_type: ed.alertType,
+      record_title: ed.recordTitle ?? ed.recordId,
+      subject: ed.subject,
+      status: ed.status,
+      accepted_by_smtp: Boolean(ed.acceptedBySmtp),
+      attempts: Number(ed.attempts ?? 0),
+      max_retries: Number(ed.maxRetries ?? 3),
+      retryable: Boolean(ed.retryable),
+      last_error: ed.lastError ?? null,
+      delivery_note: ed.deliveryNote ?? null,
+      updated_at: ed.updatedAt,
+      sent_at: ed.sentAt ?? null,
+    };
+  });
+
   const reviews = reviewsSnap.docs.map(
     (d) => d.data() as FirestoreAdminReviewDoc
   );
 
-  return { vacancies, notices, sources, logs, users, notifications, reviews };
+  return {
+    vacancies,
+    notices,
+    sources,
+    logs,
+    users,
+    notifications,
+    emailDeliveries,
+    reviews,
+  };
+}
+
+export async function queueAdminTestEmail(
+  db: Firestore,
+  params: {
+    targetEmail: string;
+    templateKind: NoticeAlertType;
+    adminUid: string;
+    adminEmail: string;
+  }
+): Promise<string> {
+  const now = new Date().toISOString();
+  const requestId = `test_${Date.now()}`;
+  const docPayload: FirestoreEmailAdminRequestDoc = {
+    requestId,
+    requestType: "send_test_email",
+    status: "pending",
+    targetEmail: params.targetEmail.trim(),
+    templateKind: params.templateKind,
+    requestedByUid: params.adminUid,
+    requestedByEmail: params.adminEmail,
+    requestedAt: now,
+  };
+  await setDoc(doc(db, "email_admin_requests", requestId), docPayload);
+  return requestId;
+}
+
+export async function queueEmailDeliveryRetry(
+  db: Firestore,
+  params: {
+    deliveryId: string;
+    adminUid: string;
+    adminEmail: string;
+  }
+): Promise<string> {
+  const now = new Date().toISOString();
+  const requestId = `retry_${params.deliveryId}_${Date.now()}`;
+  const docPayload: FirestoreEmailAdminRequestDoc = {
+    requestId,
+    requestType: "retry_delivery",
+    status: "pending",
+    deliveryId: params.deliveryId,
+    requestedByUid: params.adminUid,
+    requestedByEmail: params.adminEmail,
+    requestedAt: now,
+  };
+  await Promise.all([
+    updateDoc(doc(db, "email_deliveries", params.deliveryId), {
+      retryRequested: true,
+      updatedAt: now,
+    }),
+    setDoc(doc(db, "email_admin_requests", requestId), docPayload),
+  ]);
+  return requestId;
 }
 
 /**

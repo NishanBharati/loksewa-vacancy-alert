@@ -47,8 +47,12 @@ class UserDocument(BaseModel):
     preferredPositions: list[str] = Field(default_factory=list)
     preferredGovernmentLevels: list[str] = Field(default_factory=list)
     preferredProvinces: list[str] = Field(default_factory=list)
+    preferredNoticeTypes: list[str] = Field(default_factory=list)
     telegramChatId: str = ""
     telegramEnabled: bool = False
+    emailEnabled: bool = False
+    emailConsent: bool = False
+    emailVerified: bool = False
     createdAt: str = Field(default_factory=utc_now_iso)
     updatedAt: str = Field(default_factory=utc_now_iso)
 
@@ -126,9 +130,13 @@ class SubscriptionDocument(BaseModel):
     preferredPositions: list[str] = Field(default_factory=list)
     preferredGovernmentLevels: list[str] = Field(default_factory=list)
     preferredProvinces: list[str] = Field(default_factory=list)
+    preferredNoticeTypes: list[str] = Field(default_factory=list)
     telegramChatId: str = ""
     telegramEnabled: bool = False
     emailDigestEnabled: bool = False
+    emailEnabled: bool = False
+    emailConsent: bool = False
+    emailVerified: bool = False
     deadlineReminderDays: int = Field(default=7, ge=1, le=30)
     isActive: bool = True
     createdAt: str = Field(default_factory=utc_now_iso)

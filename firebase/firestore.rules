@@ -42,8 +42,12 @@ service cloud.firestore {
           'preferredPositions',
           'preferredGovernmentLevels',
           'preferredProvinces',
+          'preferredNoticeTypes',
           'telegramChatId',
           'telegramEnabled',
+          'emailEnabled',
+          'emailConsent',
+          'emailVerified',
           'updatedAt'
         ]);
     }
@@ -122,6 +126,20 @@ service cloud.firestore {
 
     // 9. source_check_requests: admin-only manual crawl trigger queue.
     match /source_check_requests/{requestId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 10. email_deliveries: SMTP delivery records readable by recipient owner or admin; server/admin writes only.
+    match /email_deliveries/{deliveryId} {
+      allow read: if (
+        isSignedIn() &&
+        (resource.data.userId == request.auth.uid || resource.data.subscriberId == request.auth.uid)
+      ) || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 11. email_admin_requests: admin-only test email & failed delivery retry queue.
+    match /email_admin_requests/{requestId} {
       allow read, write: if isAdmin();
     }
 

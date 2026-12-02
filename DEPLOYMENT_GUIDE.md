@@ -143,3 +143,36 @@ After your first deployment, verify each area end-to-end:
   - Verify `TELEGRAM_BOT_TOKEN` is valid, the user's `telegramChatId` is set (note: users must send `/start` to your bot first before the bot can DM them by numeric chat ID), and the bot is an admin of `TELEGRAM_CHANNEL_ID`.
 - **Static page route returns 404**:
   - Verify `frontend/next.config.ts` keeps `output: "export"` and `firebase.json` keeps `"cleanUrls": true` with `"public": "frontend/out"`.
+
+---
+
+## 7. Email Notification System (Module 10: Nodemailer + Gmail SMTP)
+
+### A. Create a Dedicated Gmail Account & Google App Password
+1. Create a **dedicated Gmail account** solely for alerts (never use your personal primary Gmail account).
+2. Sign in to Google Account Security (`https://myaccount.google.com/security`) for that dedicated account and turn **2-Step Verification** ON.
+3. Open **App passwords** (`https://myaccount.google.com/apppasswords`), create a new app password named `Loksewa Vacancy Alert`, and copy the 16-character password.
+4. Keep that password secret — never place it in `frontend/` code, `.env.local`, or Git commits.
+
+### B. Required GitHub Secrets & Variables for Email
+- **Secrets** (`Repository Settings → Secrets and variables → Actions → Secrets`):
+  - `GMAIL_USER` — dedicated Gmail address (e.g., `loksewa.alerts.bot@gmail.com`)
+  - `GMAIL_APP_PASSWORD` — 16-character Google App Password
+  - `FIREBASE_PROJECT_ID` — Firebase project ID (`loksewa-vacancy-alert`)
+  - `FIREBASE_SERVICE_ACCOUNT_JSON` — Firebase Admin SDK service account JSON
+- **Variables** (`Repository Settings → Secrets and variables → Actions → Variables`):
+  - `EMAIL_FROM` — e.g., `Nepal Loksewa Vacancy Alert <loksewa.alerts.bot@gmail.com>`
+  - `PUBLIC_SITE_URL` — e.g., `https://loksewa-vacancy-alert.web.app`
+
+### C. Gmail Sending Limitations & Safety Policy
+- Standard free Gmail accounts enforce strict daily sending quotas (~500 recipients/day) and anti-abuse heuristics. **Gmail SMTP is suitable for initial small-scale project alerts, not guaranteed high-volume bulk delivery.**
+- `worker/src/emailService.js` sends in paced batches (`EMAIL_BATCH_DELAY_MS=1200`, `EMAIL_MAX_BATCH_SIZE=50`), skips duplicates/concurrent workers via atomic Firestore transactions (`email_deliveries`), and immediately halts sending if Gmail returns quota (`550 5.4.5`) or security (`534`/`535`) errors.
+- **SMTP acceptance != inbox placement:** recording `"status": "sent"` (`acceptedBySmtp: true`) only confirms Gmail SMTP accepted the message relay, not that every recipient's inbox placed it outside Spam.
+
+### D. Real End-to-End Email Testing Checklist
+1. Add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, and `EMAIL_FROM` locally in `backend/.env` (or as GitHub Secrets) and publish updated `firebase/firestore.rules`.
+2. Run a real CLI test email: `cd worker && node src/cli.js --mode=test-email --to=<your-authorized-email> --live` (or dispatch **Email Notifications** workflow in GitHub Actions with `mode=test-email`).
+3. Confirm receipt in the target inbox (and inspect `email_deliveries`).
+4. Verify a subscriber with `emailVerified: true`, `emailConsent: true`, `emailEnabled: true`, publish a matching notice/vacancy, and verify only matching users receive email while non-matching users do not.
+5. Re-run `node src/cli.js --mode=all --live` and confirm zero duplicate emails (`skipped > 0`).
+6. Test unsubscribe via `/preferences?action=unsubscribe` (`Unsubscribe Email Only`) and confirm Telegram stays independent.

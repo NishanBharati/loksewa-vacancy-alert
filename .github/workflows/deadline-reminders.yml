@@ -20,6 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Independent jobs ensure Email SMTP failures never stop Telegram reminders (and vice versa).
   send-reminders:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -52,4 +53,43 @@ jobs:
             python backend/scripts/send_deadline_reminders.py --dry-run
           else
             python backend/scripts/send_deadline_reminders.py --live
+          fi
+
+  send-email-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install email worker dependencies
+        run: npm ci
+
+      - name: Dispatch Gmail SMTP deadline reminders
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM || secrets.EMAIL_FROM }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          SMTP_HOST: smtp.gmail.com
+          SMTP_PORT: "465"
+          SMTP_SECURE: "true"
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+        run: |
+          if [ "${DRY_RUN}" = "true" ]; then
+            node src/cli.js --mode=reminders --dry-run
+          else
+            node src/cli.js --mode=reminders --live
           fi

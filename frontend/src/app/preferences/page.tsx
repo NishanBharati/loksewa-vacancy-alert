@@ -5,12 +5,15 @@ import Link from "next/link";
 import {
   Bell,
   CheckCircle2,
+  Mail,
+  RefreshCw,
   Send,
   AlertCircle,
   Lock,
 } from "lucide-react";
 import type {
   GovernmentLevel,
+  NoticeAlertType,
   NotificationPreferences,
   TargetPosition,
 } from "@/types/vacancy";
@@ -19,9 +22,11 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { getFirebaseClient } from "@/lib/firebase/client";
 import {
+  ALL_NOTICE_ALERT_TYPES,
   DEFAULT_USER_PREFERENCES,
   getUserPreferences,
   saveUserPreferences,
+  unsubscribeEmailAlerts,
   unsubscribeUserAlerts,
 } from "@/lib/firebase/firestore";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
@@ -35,12 +40,29 @@ const INITIAL_PREFS: NotificationPreferences = {
 
 export default function PreferencesPage() {
   const { lang, t } = useLanguage();
-  const { user, loading: authLoading, isFirebaseReady } = useAuth();
+  const {
+    user,
+    loading: authLoading,
+    isFirebaseReady,
+    sendVerificationEmail,
+    refreshEmailVerification,
+  } = useAuth();
   const [prefs, setPrefs] = useState<NotificationPreferences>(INITIAL_PREFS);
   const [loadingPrefs, setLoadingPrefs] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [unsubscribePrompt, setUnsubscribePrompt] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("action") === "unsubscribe") {
+        setUnsubscribePrompt(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -108,6 +130,26 @@ export default function PreferencesPage() {
       );
       return;
     }
+    const emailOn = Boolean(prefs.email_enabled ?? prefs.email_digest_enabled);
+    if (emailOn && !prefs.email_consent) {
+      setError(
+        t(
+          "Please check the email notification consent box before enabling email alerts.",
+          "इमेल अलर्ट सक्षम गर्नु अघि सहमति बक्समा चिन्ह लगाउनुहोस्।"
+        )
+      );
+      return;
+    }
+    const selectedNoticeTypes = prefs.notice_types ?? ALL_NOTICE_ALERT_TYPES;
+    if (selectedNoticeTypes.length === 0) {
+      setError(
+        t(
+          "Please select at least one notice type.",
+          "कृपया कम्तीमा एक सूचना प्रकार छान्नुहोस्।"
+        )
+      );
+      return;
+    }
 
     setSaving(true);
     try {
@@ -149,6 +191,8 @@ export default function PreferencesPage() {
         ...prefs,
         telegram_enabled: false,
         email_digest_enabled: false,
+        email_enabled: false,
+        email_consent: false,
       };
       const { db } = getFirebaseClient();
       if (isFirebaseReady && user && db) {
@@ -156,8 +200,8 @@ export default function PreferencesPage() {
         setPrefs(updated);
         setSavedMessage(
           t(
-            "You have unsubscribed from all Telegram and digest alerts.",
-            "तपाईंले सबै टेलिग्राम तथा डाइजेस्ट अलर्टबाट अनसब्स्क्राइब गर्नुभएको छ।"
+            "You have unsubscribed from all Telegram and Email alerts.",
+            "तपाईंले सबै टेलिग्राम तथा इमेल अलर्टबाट अनसब्स्क्राइब गर्नुभएको छ।"
           )
         );
       } else {
@@ -178,6 +222,91 @@ export default function PreferencesPage() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleUnsubscribeEmailOnly = async () => {
+    setError(null);
+    setSavedMessage(null);
+    setSaving(true);
+    try {
+      const updated: NotificationPreferences = {
+        ...prefs,
+        email_digest_enabled: false,
+        email_enabled: false,
+        email_consent: false,
+      };
+      const { db } = getFirebaseClient();
+      if (isFirebaseReady && user && db) {
+        await unsubscribeEmailAlerts(db, user, prefs.telegram_enabled);
+        setPrefs(updated);
+        setSavedMessage(
+          t(
+            "Email alerts disabled. Telegram settings remain unchanged.",
+            "इमेल अलर्ट निष्क्रिय गरियो। टेलिग्राम सेटिङ यथावत् छ।"
+          )
+        );
+      } else {
+        setPrefs(updated);
+        window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(updated));
+        setSavedMessage(
+          t("Email alerts disabled locally.", "स्थानीय रूपमा इमेल अलर्ट रोकियो।")
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to unsubscribe from email alerts."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSendVerification = async () => {
+    setError(null);
+    setSavedMessage(null);
+    setVerifying(true);
+    try {
+      await sendVerificationEmail();
+      setSavedMessage(
+        t(
+          "Verification email sent by Firebase Auth. Check your inbox, click the link, then click Refresh Status.",
+          "प्रमाणीकरण इमेल पठाइयो। इनबक्स जाँच गरी लिङ्क क्लिक गरेपछि स्थिति रिफ्रेस गर्नुहोस्।"
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to send verification email."
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    setError(null);
+    setSavedMessage(null);
+    setVerifying(true);
+    try {
+      const verified = await refreshEmailVerification();
+      setPrefs((prev) => ({ ...prev, email_verified: verified }));
+      setSavedMessage(
+        verified
+          ? t(
+              "Email address is verified and synced to Firestore.",
+              "इमेल ठेगाना प्रमाणित भएको छ र Firestore मा सुरक्षित गरियो।"
+            )
+          : t(
+              "Email is still not verified yet. Please open the Firebase verification link in your inbox.",
+              "इमेल अझै प्रमाणित भएको छैन।"
+            )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to check email verification status."
+      );
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -233,10 +362,29 @@ export default function PreferencesPage() {
         </div>
         <p className="mt-1.5 text-sm text-slate-600">
           {t(
-            "Choose which positions, government levels, and provinces you want to track via Telegram Bot alerts.",
-            "टेलिग्राम बोट मार्फत कुन पद, तह र प्रदेशको सूचना पाउने भनी छान्नुहोस्।"
+            "Manage Telegram Bot and Gmail SMTP Email alerts independently. Choose which notice types, positions, government levels, and provinces you want to track.",
+            "टेलिग्राम बोट र इमेल अलर्ट अलग-अलग व्यवस्थापन गर्नुहोस् र सूचना प्रकार, पद, तह र प्रदेश छान्नुहोस्।"
           )}
         </p>
+
+        {unsubscribePrompt && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
+            <span>
+              {t(
+                "You opened this page from an email unsubscribe link. Click below to immediately stop email alerts.",
+                "तपाईं इमेल अनसब्स्क्राइब लिङ्कबाट आउनुभएको हो। इमेल अलर्ट रोक्न तल क्लिक गर्नुहोस्।"
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleUnsubscribeEmailOnly}
+              className="rounded-lg bg-rose-700 px-3 py-1.5 font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+            >
+              {t("Confirm Email Unsubscribe", "इमेल अनसब्स्क्राइब पुष्टि गर्नुहोस्")}
+            </button>
+          </div>
+        )}
 
         {savedMessage && (
           <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
@@ -287,6 +435,128 @@ export default function PreferencesPage() {
                 placeholder="@your_telegram_handle or numeric chat ID"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#0f294a] focus:outline-none"
               />
+            </div>
+          </section>
+
+          {/* Email Notification Preferences (Independent of Telegram) */}
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <Mail className="h-4 w-4 text-[#0f294a]" aria-hidden="true" />
+                {t("Email Notifications (Gmail SMTP)", "इमेल सूचना (Gmail SMTP)")}
+              </div>
+              <input
+                type="checkbox"
+                checked={Boolean(prefs.email_enabled ?? prefs.email_digest_enabled)}
+                onChange={(e) =>
+                  setPrefs({
+                    ...prefs,
+                    email_enabled: e.target.checked,
+                    email_digest_enabled: e.target.checked,
+                  })
+                }
+                aria-label="Enable Email alerts"
+                className="h-4 w-4 accent-[#0f294a]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+              <div>
+                <span className="font-medium text-slate-700">
+                  {t("Registered Email:", "दर्ता इमेल:")}{" "}
+                </span>
+                <span className="font-semibold text-slate-900">
+                  {user?.email || t("Not signed in", "लगइन गरिएको छैन")}
+                </span>
+                {" • "}
+                {user?.emailVerified || prefs.email_verified ? (
+                  <span className="font-semibold text-emerald-700">
+                    {t("Verified", "प्रमाणित")}
+                  </span>
+                ) : (
+                  <span className="font-semibold text-amber-700">
+                    {t("Not Verified (verification required for live email)", "अप्रमाणित")}
+                  </span>
+                )}
+              </div>
+              {isFirebaseReady && user && !(user.emailVerified || prefs.email_verified) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={verifying}
+                    onClick={handleSendVerification}
+                    className="rounded-md bg-[#0f294a] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#173b68] disabled:opacity-50"
+                  >
+                    {t("Send Verification Email", "प्रमाणीकरण इमेल पठाउनुहोस्")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={verifying}
+                    onClick={handleRefreshVerification}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    {t("Refresh Status", "स्थिति जाँच")}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={Boolean(prefs.email_consent)}
+                onChange={(e) =>
+                  setPrefs({ ...prefs, email_consent: e.target.checked })
+                }
+                className="mt-0.5 h-4 w-4 accent-[#0f294a]"
+              />
+              <span>
+                {t(
+                  "I give explicit consent to receive verified Nepal Loksewa vacancy, notice, and deadline reminder emails at my registered address. I can unsubscribe anytime.",
+                  "म मेरो दर्ता इमेल ठेगानामा प्रमाणित लोकसेवा विज्ञापन, सूचना तथा म्याद रिमाइन्डर प्राप्त गर्न स्पष्ट सहमति दिन्छु।"
+                )}
+              </span>
+            </label>
+          </section>
+
+          {/* Notice Types */}
+          <section>
+            <h2 className="text-sm font-semibold text-slate-900">
+              {t("Notice Types to Receive", "पाउन चाहने सूचना प्रकारहरू")}
+            </h2>
+            <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  { id: "new_vacancy", label: t("New Vacancies", "नयाँ विज्ञापन") },
+                  { id: "exam_schedule", label: t("Exam Schedules", "परीक्षा तालिका") },
+                  { id: "exam_centre", label: t("Exam Centres", "परीक्षा केन्द्र") },
+                  { id: "result", label: t("Results", "नतिजा") },
+                  { id: "recommendation", label: t("Recommendations", "सिफारिस") },
+                  { id: "deadline_reminder", label: t("Deadline Reminders", "म्याद रिमाइन्डर") },
+                ] as { id: NoticeAlertType; label: string }[]
+              ).map((nt) => {
+                const currentTypes = prefs.notice_types ?? ALL_NOTICE_ALERT_TYPES;
+                return (
+                  <label
+                    key={nt.id}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-2.5 text-sm hover:bg-slate-50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={currentTypes.includes(nt.id)}
+                      onChange={() =>
+                        setPrefs({
+                          ...prefs,
+                          notice_types: toggleArrayValue(currentTypes, nt.id),
+                        })
+                      }
+                      className="h-4 w-4 accent-[#0f294a]"
+                    />
+                    <span>{nt.label}</span>
+                  </label>
+                );
+              })}
             </div>
           </section>
 
@@ -427,6 +697,14 @@ export default function PreferencesPage() {
               {saving
                 ? t("Saving...", "सुरक्षित हुँदैछ...")
                 : t("Save Preferences", "प्राथमिकता सुरक्षित गर्नुहोस्")}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleUnsubscribeEmailOnly}
+              className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
+            >
+              {t("Unsubscribe Email Only", "इमेल मात्र रोक्नुहोस्")}
             </button>
             <button
               type="button"

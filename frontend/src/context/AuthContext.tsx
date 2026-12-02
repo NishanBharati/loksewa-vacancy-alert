@@ -15,7 +15,9 @@ import {
 import { getFirebaseClient } from "@/lib/firebase/client";
 import {
   registerUserAccount,
+  reloadAccountEmailVerified,
   resolveIsAdmin,
+  sendAccountEmailVerification,
   sendAccountPasswordReset,
   signInUserAccount,
   signInWithGoogleAccount,
@@ -24,6 +26,7 @@ import {
 import {
   ensureUserDocument,
   getUserProfile,
+  syncEmailVerificationStatus,
   updateUserProfileFields,
   type PermittedProfileUpdates,
 } from "@/lib/firebase/firestore";
@@ -43,6 +46,8 @@ export interface AuthContextValue {
   signOut: () => Promise<void>;
   updateUserProfile: (updates: PermittedProfileUpdates) => Promise<void>;
   refreshProfile: () => Promise<void>;
+  sendVerificationEmail: () => Promise<void>;
+  refreshEmailVerification: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -151,6 +156,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  const sendVerificationEmail = async () => {
+    if (!user) {
+      throw new Error("Sign in before requesting an email verification link.");
+    }
+    await sendAccountEmailVerification(user);
+  };
+
+  const refreshEmailVerification = async (): Promise<boolean> => {
+    const { db } = getFirebaseClient();
+    if (!user) return false;
+    const verified = await reloadAccountEmailVerified(user);
+    if (db) {
+      await syncEmailVerificationStatus(db, user.uid, verified);
+    }
+    await refreshProfile();
+    return verified;
+  };
+
   const updateUserProfile = async (updates: PermittedProfileUpdates) => {
     const { db } = getFirebaseClient();
     if (!user || !db) {
@@ -183,6 +206,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOut,
         updateUserProfile,
         refreshProfile,
+        sendVerificationEmail,
+        refreshEmailVerification,
       }}
     >
       {children}

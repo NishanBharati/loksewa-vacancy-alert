@@ -1,4 +1,4 @@
-import type { GovernmentLevel, TargetPosition } from "@/types/vacancy";
+import type { GovernmentLevel, NoticeAlertType, TargetPosition } from "@/types/vacancy";
 
 export type UserRole = "user" | "admin";
 
@@ -36,8 +36,12 @@ export interface FirestoreUserDoc {
   preferredPositions: TargetPosition[];
   preferredGovernmentLevels: GovernmentLevel[];
   preferredProvinces: string[];
+  preferredNoticeTypes?: NoticeAlertType[];
   telegramChatId: string;
   telegramEnabled: boolean;
+  emailEnabled?: boolean;
+  emailConsent?: boolean;
+  emailVerified?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -191,13 +195,55 @@ export interface FirestoreSubscriptionDoc {
   preferredPositions: TargetPosition[];
   preferredGovernmentLevels: GovernmentLevel[];
   preferredProvinces: string[];
+  preferredNoticeTypes?: NoticeAlertType[];
   telegramChatId: string;
   telegramEnabled: boolean;
   emailDigestEnabled: boolean;
+  emailEnabled?: boolean;
+  emailConsent?: boolean;
+  emailVerified?: boolean;
   deadlineReminderDays: 3 | 7 | 14;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface FirestoreEmailDeliveryDoc {
+  deliveryId: string;
+  userId?: string | null;
+  subscriberId?: string | null;
+  recipientEmail: string;
+  recordId: string;
+  recordCollection?: string;
+  recordTitle?: string;
+  alertType: NoticeAlertType;
+  subject: string;
+  status: "processing" | "sent" | "failed" | "dry_run";
+  acceptedBySmtp: boolean;
+  smtpMessageId?: string | null;
+  attempts: number;
+  maxRetries: number;
+  retryable?: boolean;
+  lastError?: string | null;
+  deliveryNote?: string | null;
+  retryRequested?: boolean;
+  sentAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface FirestoreEmailAdminRequestDoc {
+  requestId: string;
+  requestType: "send_test_email" | "retry_delivery";
+  status: "pending" | "completed" | "failed" | "dry_run";
+  targetEmail?: string;
+  templateKind?: NoticeAlertType;
+  deliveryId?: string;
+  requestedByUid: string;
+  requestedByEmail: string;
+  requestedAt: string;
+  processedAt?: string;
+  error?: string | null;
 }
 
 export interface FirestoreNotificationDoc {

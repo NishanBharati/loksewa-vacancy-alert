@@ -114,11 +114,28 @@ export interface NotificationHistoryRecord {
   id: string;
   vacancy_id: string;
   vacancy_title: string;
-  channel: "telegram";
+  channel: "telegram" | "email";
   recipient: string;
   sent_at: string;
   status: "delivered" | "failed" | "dry_run";
   is_sample?: boolean;
+}
+
+export interface EmailDeliveryRecord {
+  id: string;
+  recipient_email: string;
+  alert_type: NoticeAlertType;
+  record_title: string;
+  subject: string;
+  status: "processing" | "sent" | "failed" | "dry_run";
+  accepted_by_smtp: boolean;
+  attempts: number;
+  max_retries: number;
+  retryable: boolean;
+  last_error: string | null;
+  delivery_note: string | null;
+  updated_at: string;
+  sent_at: string | null;
 }
 
 export interface AdminUserRecord {
@@ -132,10 +149,22 @@ export interface AdminUserRecord {
   is_sample?: boolean;
 }
 
+export type NoticeAlertType =
+  | "new_vacancy"
+  | "exam_schedule"
+  | "exam_centre"
+  | "result"
+  | "recommendation"
+  | "deadline_reminder";
+
 export interface NotificationPreferences {
   telegram_enabled: boolean;
   telegram_username: string;
   email_digest_enabled: boolean;
+  email_enabled?: boolean;
+  email_consent?: boolean;
+  email_verified?: boolean;
+  notice_types?: NoticeAlertType[];
   positions: TargetPosition[];
   government_levels: GovernmentLevel[];
   provinces: string[];
