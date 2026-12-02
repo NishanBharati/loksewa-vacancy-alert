@@ -1,0 +1,10 @@
+# Core runtime dependencies (100% free & open-source / free-tier compatible)
+pydantic>=2.10.0,<3.0.0
+python-dotenv>=1.0.1,<2.0.0
+firebase-admin>=6.6.0,<7.0.0
+requests>=2.32.3,<3.0.0
+beautifulsoup4>=4.12.3,<5.0.0
+pymupdf>=1.25.0,<2.0.0
+pytesseract>=0.3.13,<1.0.0
+Pillow>=11.0.0,<12.0.0
+nepali-datetime>=1.0.8,<2.0.0

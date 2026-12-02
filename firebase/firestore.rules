@@ -1,0 +1,139 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Authoritative server-side admin check:
+    // - Custom claim `admin == true` or `role == 'admin'` set via Firebase Admin SDK
+    // - Or presence in `/admins/{uid}` (client writes disabled; Admin SDK only)
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Permitted user profile fields an authenticated owner may update.
+    // `role`, `uid`, `email`, and `createdAt` can never be altered by a normal user.
+    function isValidUserSelfCreate(uid) {
+      return isOwner(uid) &&
+        request.resource.data.keys().hasAll(['uid', 'name', 'email', 'role']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.role == 'user';
+    }
+
+    function isValidUserSelfUpdate(uid) {
+      return isOwner(uid) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'preferredPositions',
+          'preferredGovernmentLevels',
+          'preferredProvinces',
+          'telegramChatId',
+          'telegramEnabled',
+          'updatedAt'
+        ]);
+    }
+
+    // 1. users: private to owner or admin; self-elevation of `role` is strictly blocked.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isValidUserSelfCreate(uid) || isAdmin();
+      allow update: if isValidUserSelfUpdate(uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // 2. vacancies: public visitors can read ONLY approved and published vacancies.
+    match /vacancies/{vacancyId} {
+      allow read: if (
+        resource.data.verificationStatus == 'approved' &&
+        resource.data.publishedAt != null
+      ) || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 3. notices: public visitors can read only approved notices; admins manage all.
+    match /notices/{noticeId} {
+      allow read: if resource.data.verificationStatus == 'approved' || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 4. sources: public transparency directory for enabled sources; admins manage.
+    // Crawler secrets/credentials are never stored in Firestore.
+    match /sources/{sourceId} {
+      allow read: if resource.data.enabled == true || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 5. subscriptions: user alert preference documents owned by the user.
+    match /subscriptions/{subscriptionId} {
+      allow read: if (
+        isSignedIn() &&
+        (subscriptionId == request.auth.uid || resource.data.userId == request.auth.uid)
+      ) || isAdmin();
+      allow create: if (
+        isSignedIn() &&
+        subscriptionId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid
+      ) || isAdmin();
+      allow update: if (
+        isSignedIn() &&
+        subscriptionId == request.auth.uid &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId
+      ) || isAdmin();
+      allow delete: if (
+        isSignedIn() &&
+        (subscriptionId == request.auth.uid || resource.data.userId == request.auth.uid)
+      ) || isAdmin();
+    }
+
+    // 6. notifications: delivery history readable only by recipient user or admin; server/admin writes.
+    match /notifications/{notificationId} {
+      allow read: if (
+        isSignedIn() &&
+        (resource.data.userId == request.auth.uid || resource.data.subscriberId == request.auth.uid)
+      ) || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 7. crawler_logs: operational telemetry restricted to admins & Admin SDK.
+    match /crawler_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 8. admin_reviews: moderation audit log restricted to admins & Admin SDK.
+    match /admin_reviews/{reviewId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 9. source_check_requests: admin-only manual crawl trigger queue.
+    match /source_check_requests/{requestId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Server-managed admin registry (written only via Firebase Admin SDK).
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // Default deny for any unmatched path.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

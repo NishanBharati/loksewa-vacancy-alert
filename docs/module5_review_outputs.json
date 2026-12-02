@@ -1,0 +1,475 @@
+{
+  "1_nepali_local_vacancy_via_ppsc": {
+    "classification": "NEW_VACANCY",
+    "extraction_status": "success",
+    "extraction_quality_score": 1.0,
+    "confidence_score": 0.89,
+    "confidence_level": "high",
+    "matched_keywords": [
+      "computer_operator",
+      "कम्प्युटर अपरेटर",
+      "कम्प्युटर अपरेटर पद",
+      "दोब्बर दस्तुर"
+    ],
+    "extracted_fields": {
+      "position_name_np": "कम्प्युटर अपरेटर",
+      "position_name_en": "Computer Operator",
+      "target_positions": [
+        "computer_operator"
+      ],
+      "advertisement_number": "7501/082-83",
+      "publishing_commission": "Province Public Service Commission, Koshi Province",
+      "employing_government_level": "local",
+      "province": "Koshi Province",
+      "district": null,
+      "municipality": null,
+      "recruiting_organization": "Province Public Service Commission, Koshi Province",
+      "service": "Miscellaneous (विविध सेवा)",
+      "group": "Computer (कम्प्युटर)",
+      "class_or_level": "Level 5 (पाँचौँ तह)",
+      "total_advertised_seats": 7,
+      "open_seats": 4,
+      "inclusive_category_seats": {
+        "women": 2,
+        "adivasi_janajati": 1
+      },
+      "publication_date": {
+        "raw_text": "2083-07-25 दरखास्त दिने अन्तिम मिति: 2083-08-16 दोब्बर दस्तुर मिति: 2083-08-23 न्यूनतम शैक्षिक योग्यता: +2 र 6 महिने कम्प्युटर तालिम।",
+        "bs": "2083-07-25",
+        "ad": "2026-11-11",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "application_deadline": {
+        "raw_text": "2083-08-16 दोब्बर दस्तुर मिति: 2083-08-23 न्यूनतम शैक्षिक योग्यता: +2 र 6 महिने कम्प्युटर तालिम।",
+        "bs": "2083-08-16",
+        "ad": "2026-12-02",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "double_fee_deadline": {
+        "raw_text": "2083-08-23",
+        "bs": "2083-08-23",
+        "ad": "2026-12-09",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "qualification_details": [
+        "न्यूनतम शैक्षिक योग्यता: +2 र ६ महिने कम्प्युटर तालिम।"
+      ],
+      "original_pdf_url": "https://giwmscdnone.gov.np/media/pdf_upload/koshi_7501.pdf",
+      "official_source_url": "https://psc.koshi.gov.np/content/1750/adv/"
+    },
+    "missing_fields": [],
+    "review_recommendation": "REVIEW_READY",
+    "auto_publish_allowed": false,
+    "review_reasons": [],
+    "ocr_languages_used": null,
+    "page_count": 1
+  },
+  "2_english_federal_vacancy": {
+    "classification": "NEW_VACANCY",
+    "extraction_status": "success",
+    "extraction_quality_score": 1.0,
+    "confidence_score": 0.95,
+    "confidence_level": "high",
+    "matched_keywords": [
+      "computer_operator",
+      "Computer Operator",
+      "Vacancy Notice",
+      "Open and Inclusive",
+      "Application Deadline",
+      "Double Fee"
+    ],
+    "extracted_fields": {
+      "position_name_np": "कम्प्युटर अपरेटर",
+      "position_name_en": "Computer Operator",
+      "target_positions": [
+        "computer_operator"
+      ],
+      "advertisement_number": "16701/083-84",
+      "publishing_commission": "Public Service Commission (Federal)",
+      "employing_government_level": "federal",
+      "province": null,
+      "district": null,
+      "municipality": null,
+      "recruiting_organization": "Public Service Commission (Federal)",
+      "service": "Miscellaneous (विविध सेवा)",
+      "group": "Computer (कम्प्युटर)",
+      "class_or_level": "Level 5 (पाँचौँ तह)",
+      "total_advertised_seats": 12,
+      "open_seats": 6,
+      "inclusive_category_seats": {
+        "women": 3,
+        "madhesi": 2,
+        "dalit": 1
+      },
+      "publication_date": {
+        "raw_text": "2026-11-11 Application Deadline: 2026-12-02 Double Fee Deadline: 2026-12-09 Minimum Qualification: +2 with 3 months computer training.",
+        "bs": "2083-07-25",
+        "ad": "2026-11-11",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "application_deadline": {
+        "raw_text": "2026-12-02 Double Fee Deadline: 2026-12-09 Minimum Qualification: +2 with 3 months computer training.",
+        "bs": "2083-08-16",
+        "ad": "2026-12-02",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "double_fee_deadline": {
+        "raw_text": "2026-12-09",
+        "bs": "2083-08-23",
+        "ad": "2026-12-09",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "qualification_details": [
+        "Minimum Qualification: +2 with 3 months computer training."
+      ],
+      "original_pdf_url": "https://psc.gov.np/site_uploads/files/comp-op-2083.pdf",
+      "official_source_url": "https://psc.gov.np/file/comp-op-2083"
+    },
+    "missing_fields": [],
+    "review_recommendation": "REVIEW_READY",
+    "auto_publish_allowed": false,
+    "review_reasons": [],
+    "ocr_languages_used": null,
+    "page_count": 1
+  },
+  "3_scanned_pdf_with_ocr": {
+    "classification": "NEW_VACANCY",
+    "extraction_status": "success",
+    "extraction_quality_score": 0.945,
+    "confidence_score": 0.876,
+    "confidence_level": "medium",
+    "matched_keywords": [
+      "assistant_computer_operator",
+      "सहायक कम्प्युटर अपरेटर पद",
+      "Open and Inclusive",
+      "Vacancy Notice",
+      "Application Deadline"
+    ],
+    "extracted_fields": {
+      "position_name_np": "सहायक कम्प्युटर अपरेटर",
+      "position_name_en": "Assistant Computer Operator",
+      "target_positions": [
+        "assistant_computer_operator"
+      ],
+      "advertisement_number": "412/083-84",
+      "publishing_commission": "Province Public Service Commission, Bagmati Province",
+      "employing_government_level": "provincial",
+      "province": "Bagmati Province",
+      "district": null,
+      "municipality": null,
+      "recruiting_organization": "Province Public Service Commission, Bagmati Province",
+      "service": null,
+      "group": "Computer (कम्प्युटर)",
+      "class_or_level": null,
+      "total_advertised_seats": null,
+      "open_seats": null,
+      "inclusive_category_seats": {},
+      "publication_date": {
+        "raw_text": "2083-07-25 Application Deadline: 2083-08-15",
+        "bs": "2083-07-25",
+        "ad": "2026-11-11",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "application_deadline": {
+        "raw_text": "2083-08-15",
+        "bs": "2083-08-15",
+        "ad": "2026-12-01",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "double_fee_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "qualification_details": [],
+      "original_pdf_url": "https://giwmscdnone.gov.np/media/pdf_upload/scanned.pdf",
+      "official_source_url": "https://ppsc.bagamati.gov.np/content/999/"
+    },
+    "missing_fields": [
+      "total_advertised_seats",
+      "service"
+    ],
+    "review_recommendation": "NEEDS_ADMIN_VERIFICATION",
+    "auto_publish_allowed": false,
+    "review_reasons": [],
+    "ocr_languages_used": "nep+eng",
+    "page_count": 1
+  },
+  "4_exam_notice_not_vacancy": {
+    "classification": "EXAM_CENTRE",
+    "extraction_status": "success",
+    "extraction_quality_score": 1.0,
+    "confidence_score": 0.85,
+    "confidence_level": "medium",
+    "matched_keywords": [
+      "computer_operator",
+      "कम्प्युटर अपरेटर",
+      "Computer Operator",
+      "Exam Center"
+    ],
+    "extracted_fields": {
+      "position_name_np": "कम्प्युटर अपरेटर",
+      "position_name_en": "Computer Operator",
+      "target_positions": [
+        "computer_operator"
+      ],
+      "advertisement_number": "16701/083-84",
+      "publishing_commission": "Public Service Commission (Federal)",
+      "employing_government_level": "federal",
+      "province": null,
+      "district": null,
+      "municipality": null,
+      "recruiting_organization": "Public Service Commission (Federal)",
+      "service": null,
+      "group": "Computer (कम्प्युटर)",
+      "class_or_level": null,
+      "total_advertised_seats": null,
+      "open_seats": null,
+      "inclusive_category_seats": {},
+      "publication_date": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "application_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "double_fee_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "qualification_details": [],
+      "original_pdf_url": "",
+      "official_source_url": ""
+    },
+    "missing_fields": [
+      "publication_date"
+    ],
+    "review_recommendation": "NEEDS_ADMIN_VERIFICATION",
+    "auto_publish_allowed": false,
+    "review_reasons": [],
+    "ocr_languages_used": null,
+    "page_count": 1
+  },
+  "5_result_notice_not_vacancy": {
+    "classification": "RESULT",
+    "extraction_status": "success",
+    "extraction_quality_score": 1.0,
+    "confidence_score": 0.94,
+    "confidence_level": "medium",
+    "matched_keywords": [
+      "assistant_computer_operator",
+      "सहायक कम्प्युटर अपरेटर पद",
+      "Assistant Computer Operator",
+      "लिखित परीक्षाको नतिजा",
+      "Written Exam Result"
+    ],
+    "extracted_fields": {
+      "position_name_np": "सहायक कम्प्युटर अपरेटर",
+      "position_name_en": "Assistant Computer Operator",
+      "target_positions": [
+        "assistant_computer_operator"
+      ],
+      "advertisement_number": "643/081-82",
+      "publishing_commission": "Province Public Service Commission, Sudurpashchim Province",
+      "employing_government_level": null,
+      "province": "Sudurpashchim Province",
+      "district": null,
+      "municipality": null,
+      "recruiting_organization": "Province Public Service Commission, Sudurpashchim Province",
+      "service": null,
+      "group": "Computer (कम्प्युटर)",
+      "class_or_level": null,
+      "total_advertised_seats": null,
+      "open_seats": null,
+      "inclusive_category_seats": {},
+      "publication_date": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "application_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "double_fee_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "qualification_details": [],
+      "original_pdf_url": "",
+      "official_source_url": ""
+    },
+    "missing_fields": [
+      "publication_date"
+    ],
+    "review_recommendation": "NEEDS_ADMIN_VERIFICATION",
+    "auto_publish_allowed": false,
+    "review_reasons": [],
+    "ocr_languages_used": null,
+    "page_count": 1
+  },
+  "6_irrelevant_position": {
+    "classification": "NEW_VACANCY",
+    "extraction_status": "success",
+    "extraction_quality_score": 1.0,
+    "confidence_score": 0.77,
+    "confidence_level": "medium",
+    "matched_keywords": [
+      "Vacancy Notice"
+    ],
+    "extracted_fields": {
+      "position_name_np": null,
+      "position_name_en": null,
+      "target_positions": [],
+      "advertisement_number": "510/083-84",
+      "publishing_commission": "Public Service Commission (Federal)",
+      "employing_government_level": "federal",
+      "province": null,
+      "district": null,
+      "municipality": null,
+      "recruiting_organization": "Public Service Commission (Federal)",
+      "service": null,
+      "group": null,
+      "class_or_level": null,
+      "total_advertised_seats": null,
+      "open_seats": null,
+      "inclusive_category_seats": {},
+      "publication_date": {
+        "raw_text": "2083-07-20",
+        "bs": "2083-07-20",
+        "ad": "2026-11-06",
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "application_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "double_fee_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "qualification_details": [],
+      "original_pdf_url": "",
+      "official_source_url": ""
+    },
+    "missing_fields": [
+      "position_name",
+      "application_deadline",
+      "total_advertised_seats",
+      "service"
+    ],
+    "review_recommendation": "NEEDS_ADMIN_VERIFICATION",
+    "auto_publish_allowed": false,
+    "review_reasons": [
+      "Target position (Computer Operator / Assistant Computer Operator) not detected in notice."
+    ],
+    "ocr_languages_used": null,
+    "page_count": 1
+  },
+  "7_invalid_and_ambiguous_dates": {
+    "classification": "NEW_VACANCY",
+    "extraction_status": "success",
+    "extraction_quality_score": 1.0,
+    "confidence_score": 0.83,
+    "confidence_level": "medium",
+    "matched_keywords": [
+      "computer_operator",
+      "Computer Operator",
+      "Vacancy Notice",
+      "Application Deadline"
+    ],
+    "extracted_fields": {
+      "position_name_np": "कम्प्युटर अपरेटर",
+      "position_name_en": "Computer Operator",
+      "target_positions": [
+        "computer_operator"
+      ],
+      "advertisement_number": "700/083-84",
+      "publishing_commission": "Public Service Commission (Federal)",
+      "employing_government_level": "federal",
+      "province": null,
+      "district": null,
+      "municipality": null,
+      "recruiting_organization": "Public Service Commission (Federal)",
+      "service": null,
+      "group": "Computer (कम्प्युटर)",
+      "class_or_level": null,
+      "total_advertised_seats": null,
+      "open_seats": null,
+      "inclusive_category_seats": {},
+      "publication_date": {
+        "raw_text": "2083-13-45",
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": true,
+        "ambiguity_reason": "Invalid BS calendar date (2083-13-45): ('month must be in 1..12', 13)"
+      },
+      "application_deadline": {
+        "raw_text": "Magh 15",
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": true,
+        "ambiguity_reason": "Missing calendar year; refusing to guess current BS year."
+      },
+      "double_fee_deadline": {
+        "raw_text": null,
+        "bs": null,
+        "ad": null,
+        "is_ambiguous": false,
+        "ambiguity_reason": null
+      },
+      "qualification_details": [],
+      "original_pdf_url": "",
+      "official_source_url": ""
+    },
+    "missing_fields": [
+      "publication_date",
+      "application_deadline",
+      "total_advertised_seats",
+      "service"
+    ],
+    "review_recommendation": "NEEDS_ADMIN_VERIFICATION",
+    "auto_publish_allowed": false,
+    "review_reasons": [
+      "Invalid BS calendar date (2083-13-45): ('month must be in 1..12', 13)",
+      "Missing calendar year; refusing to guess current BS year."
+    ],
+    "ocr_languages_used": null,
+    "page_count": 1
+  }
+}
