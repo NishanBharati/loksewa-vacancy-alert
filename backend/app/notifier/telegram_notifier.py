@@ -272,3 +272,129 @@ def run_deadline_reminders(
                 stats["failed"] += 1
 
     return stats
+
+
+def format_new_vacancy_message(*, vacancy: dict[str, Any]) -> str:
+    """Build a concise bilingual Telegram alert for a newly approved vacancy."""
+    title_en = str(vacancy.get("titleEnglish") or "Vacancy Notice")
+    title_np = str(vacancy.get("titleNepali") or "")
+    org = str(vacancy.get("organization") or "")
+    gov = str(vacancy.get("governmentLevel") or "").capitalize()
+    prov = vacancy.get("province")
+    level_line = f"{gov} — {prov}" if prov else gov
+    ad_no = str(vacancy.get("advertisementNumber") or "N/A")
+    seats = vacancy.get("totalVacancies") or "N/A"
+    dl_bs = str(vacancy.get("applicationDeadlineBS") or "N/A")
+    dl_ad = str(vacancy.get("applicationDeadlineAD") or "N/A")
+    pdf_url = str(vacancy.get("pdfUrl") or "")
+    src_url = str(vacancy.get("originalSourceUrl") or "")
+
+    lines = [
+        "[New Loksewa Vacancy Alert]",
+        f"Position: {title_en}",
+    ]
+    if title_np and title_np != title_en:
+        lines.append(f"पद: {title_np}")
+    lines.extend(
+        [
+            f"Organization: {org}",
+            f"Level: {level_line}",
+            f"Ad No.: {ad_no} | Seats: {seats}",
+            f"Deadline: BS {dl_bs} (AD {dl_ad})",
+        ]
+    )
+    if pdf_url:
+        lines.append(f"Official PDF: {pdf_url}")
+    if src_url:
+        lines.append(f"Source: {src_url}")
+    return "\n".join(lines)
+
+
+def send_new_vacancy_notifications(
+    *,
+    db_client: Any,
+    notifier: TelegramNotifier,
+    vacancy_id: str,
+    vacancy: dict[str, Any],
+    channel_id: str | None = None,
+) -> dict[str, int]:
+    """Send new vacancy notifications to matching active subscribers without duplicates."""
+    stats = {"sent": 0, "skipped_duplicate": 0, "failed": 0}
+    if vacancy.get("verificationStatus") != "approved" or vacancy.get("publishedAt") is None:
+        return stats
+
+    msg = format_new_vacancy_message(vacancy=vacancy)
+    subs_stream = (
+        db_client.collection("subscriptions")
+        .where("isActive", "==", True)
+        .stream()
+    )
+    for sub_snap in subs_stream:
+        sub = sub_snap.to_dict() or {}
+        if not sub.get("telegramEnabled"):
+            continue
+        chat_id = str(sub.get("telegramChatId") or "").strip()
+        if not chat_id or not _matches_subscription(vacancy, sub):
+            continue
+
+        notif_id = f"new_{sub_snap.id}_{vacancy_id}"
+        if db_client.collection("notifications").document(notif_id).get().exists:
+            stats["skipped_duplicate"] += 1
+            continue
+
+        res = notifier.send_message(chat_id=chat_id, text=msg)
+        doc = NotificationDocument(
+            notificationId=notif_id,
+            userId=sub.get("userId"),
+            subscriberId=sub_snap.id,
+            vacancyId=vacancy_id,
+            channel="telegram",
+            notificationType="new_vacancy",
+            deliveryStatus=res.status,
+            sentAt=utc_now_iso(),
+        )
+        payload = doc.model_dump()
+        payload["vacancyTitle"] = vacancy.get("titleEnglish") or vacancy_id
+        db_client.collection("notifications").document(notif_id).set(payload)
+        if res.ok:
+            stats["sent"] += 1
+        else:
+            stats["failed"] += 1
+
+    if channel_id:
+        chan_id = f"channel_new_{vacancy_id}"
+        if db_client.collection("notifications").document(chan_id).get().exists:
+            stats["skipped_duplicate"] += 1
+        else:
+            res = notifier.send_message(chat_id=channel_id, text=msg)
+            doc = NotificationDocument(
+                notificationId=chan_id,
+                subscriberId=channel_id,
+                vacancyId=vacancy_id,
+                channel="telegram",
+                notificationType="new_vacancy",
+                deliveryStatus=res.status,
+                sentAt=utc_now_iso(),
+            )
+            payload = doc.model_dump()
+            payload["vacancyTitle"] = vacancy.get("titleEnglish") or vacancy_id
+            db_client.collection("notifications").document(chan_id).set(payload)
+            if res.ok:
+                stats["sent"] += 1
+            else:
+                stats["failed"] += 1
+
+    return stats
+
+
+def unsubscribe_subscriber(*, db_client: Any, user_id: str) -> None:
+    """Disable Telegram alerts and deactivate the user's subscription."""
+    now = utc_now_iso()
+    db_client.collection("subscriptions").document(user_id).set(
+        {"isActive": False, "telegramEnabled": False, "updatedAt": now},
+        merge=True,
+    )
+    db_client.collection("users").document(user_id).set(
+        {"telegramEnabled": False, "updatedAt": now},
+        merge=True,
+    )

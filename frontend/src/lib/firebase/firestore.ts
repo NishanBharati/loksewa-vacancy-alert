@@ -373,12 +373,40 @@ export async function saveUserPreferences(
     telegramEnabled: prefs.telegram_enabled,
     emailDigestEnabled: prefs.email_digest_enabled,
     deadlineReminderDays: prefs.deadline_reminder_days,
-    isActive: true,
+    isActive: prefs.telegram_enabled || prefs.email_digest_enabled,
     createdAt,
     updatedAt: now,
   };
 
   await setDoc(subRef, subPayload);
+}
+
+/**
+ * Explicitly unsubscribes/pauses all alerts for the user in Firestore.
+ */
+export async function unsubscribeUserAlerts(
+  db: Firestore,
+  authUser: AuthUserLike
+): Promise<void> {
+  const now = new Date().toISOString();
+  await Promise.all([
+    updateDoc(doc(db, "users", authUser.uid), {
+      telegramEnabled: false,
+      updatedAt: now,
+    }),
+    setDoc(
+      doc(db, "subscriptions", authUser.uid),
+      {
+        subscriptionId: authUser.uid,
+        userId: authUser.uid,
+        telegramEnabled: false,
+        emailDigestEnabled: false,
+        isActive: false,
+        updatedAt: now,
+      },
+      { merge: true }
+    ),
+  ]);
 }
 
 /**

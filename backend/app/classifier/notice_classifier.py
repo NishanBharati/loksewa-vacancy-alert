@@ -34,7 +34,10 @@ _RULES: list[tuple[NoticeClassification, tuple[re.Pattern[str], ...], str]] = [
     (
         NoticeClassification.RECOMMENDATION,
         (
-            re.compile(r"उम्मेदवार\s+सिफारिस|वैकल्पिक\s+(?:उम्मेदवार\s+)?सिफारिस|अन्तिम\s+योग्यताक्रम"),
+            re.compile(
+                r"(?:अन्तिम|उम्मेदवार|स्थायी\s+नियुक्तिका\s+लागि|नियुक्तिको?\s+लागि|वैकल्पिक(?:\s+उम्मेदवार)?)\s+सिफारिस|"
+                r"सिफारिस\s+(?:नामावली|सम्बन्धी|सूचना)|अन्तिम\s+योग्यताक्रम|वैकल्पिक\s+योग्यताक्रम"
+            ),
             re.compile(r"\brecommendation\b|\brecommended\s+candidates?\b", re.IGNORECASE),
         ),
         "Recommendation / merit-order notice signals detected.",
@@ -92,7 +95,7 @@ _RULES: list[tuple[NoticeClassification, tuple[re.Pattern[str], ...], str]] = [
             re.compile(
                 r"दरखास्त\s+आह्वान|अनलाइन\s+दरखास्त|दोब्बर\s+दस्तुर|पदपूर्ति\s+(?:गर्नुपर्ने|सम्बन्धी\s+विज्ञापन)|"
                 r"खुला\s+तथा\s+समावेशी\s+प्रतियोगितात्मक\s+(?:लिखित\s+)?परीक्षाको\s+विज्ञापन|"
-                r"परीक्षा\s+दस्तुर|पद\s+सङ्ख्या|स्वीकृत\s+दरखास्त\s+दिने\s+अन्तिम\s+मिति"
+                r"परीक्षा\s+दस्तुर|पद\s+(?:सङ्ख्या|संख्या)|(?:स्वीकृत\s+)?दरखास्त\s+दिने\s+अन्तिम\s+मिति"
             ),
             re.compile(
                 r"\bvacancy\s+(?:announcement|notice)\b|\bapplication\s+deadline\b|\bdouble\s+fee\b|\bopen\s+and\s+inclusive\b",

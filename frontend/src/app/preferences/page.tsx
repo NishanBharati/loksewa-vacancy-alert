@@ -22,6 +22,7 @@ import {
   DEFAULT_USER_PREFERENCES,
   getUserPreferences,
   saveUserPreferences,
+  unsubscribeUserAlerts,
 } from "@/lib/firebase/firestore";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 
@@ -133,6 +134,47 @@ export default function PreferencesPage() {
         err instanceof Error
           ? err.message
           : "Failed to save notification preferences."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUnsubscribe = async () => {
+    setError(null);
+    setSavedMessage(null);
+    setSaving(true);
+    try {
+      const updated: NotificationPreferences = {
+        ...prefs,
+        telegram_enabled: false,
+        email_digest_enabled: false,
+      };
+      const { db } = getFirebaseClient();
+      if (isFirebaseReady && user && db) {
+        await unsubscribeUserAlerts(db, user);
+        setPrefs(updated);
+        setSavedMessage(
+          t(
+            "You have unsubscribed from all Telegram and digest alerts.",
+            "तपाईंले सबै टेलिग्राम तथा डाइजेस्ट अलर्टबाट अनसब्स्क्राइब गर्नुभएको छ।"
+          )
+        );
+      } else {
+        setPrefs(updated);
+        window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(updated));
+        setSavedMessage(
+          t(
+            "Alerts paused locally (Firebase not configured).",
+            "स्थानीय रूपमा अलर्टहरू रोकिएका छन्।"
+          )
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to unsubscribe from alerts."
       );
     } finally {
       setSaving(false);
@@ -376,15 +418,28 @@ export default function PreferencesPage() {
             </select>
           </section>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg bg-[#0f294a] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#173b68] disabled:opacity-60"
-          >
-            {saving
-              ? t("Saving...", "सुरक्षित हुँदैछ...")
-              : t("Save Preferences", "प्राथमिकता सुरक्षित गर्नुहोस्")}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-[#0f294a] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#173b68] disabled:opacity-60"
+            >
+              {saving
+                ? t("Saving...", "सुरक्षित हुँदैछ...")
+                : t("Save Preferences", "प्राथमिकता सुरक्षित गर्नुहोस्")}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleUnsubscribe}
+              className="rounded-lg border border-rose-300 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+            >
+              {t(
+                "Pause / Unsubscribe from All Alerts",
+                "सबै अलर्ट रोक्नुहोस् / अनसब्स्क्राइब गर्नुहोस्"
+              )}
+            </button>
+          </div>
         </form>
       </div>
     </main>

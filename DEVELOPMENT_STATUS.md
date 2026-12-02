@@ -14,6 +14,7 @@ Last Updated: 2026-12-02
 | **Module 6** | Admin Dashboard and Vacancy Verification | **Completed** | Complete `/admin` verification system: 10-metric Overview (notices, pending, approved, rejected, Federal/Provincial/Local counts, active/failed sources, notifications), 10-column searchable/filterable Pending Review table, Document Review modal (PDF viewer, extracted text, editable fields, warnings, duplicate info, keywords, confidence, approve/reject/reclassify/mark duplicate/reprocess), Manual Vacancy & Notice entry forms, Source Management (add/edit/toggle/check-now), server-side `AdminVerificationService` (`backend/app/admin_service.py`) + Firestore Rules `source_check_requests`, `admin_reviews` audit trail, and passing backend + frontend Module 6 tests. |
 | **Module 7** | Provincial (7 Provinces) & Local Government Adapters | Pending | Multi-portal resilience, `crawl_runs` / `crawler_logs` telemetry, per-source error isolation. |
 | **Module 8** | GitHub Actions Automation & Deployment | **Completed** | Separate scheduled workflows (`monitor-federal.yml` every 30m, `monitor-provincial.yml` every 60m, `process-notices.yml` hourly with Tesseract `nep+eng` OCR, `deadline-reminders.yml` daily, `ci.yml`, `deploy-firebase.yml` Spark static deploy), concurrency locks, minimum permissions, `TelegramNotifier` & `run_deadline_reminders` (`backend/app/notifier/telegram_notifier.py`), `process_notices.py`, `send_deadline_reminders.py`, `DEPLOYMENT_GUIDE.md`, and passing Module 8 tests. |
+| **Module 9** | Final QA, Security & Free-Tier Audit | **Completed (Local QA)** | Fixed Nepali classification gaps (`notice_classifier.py`), added `send_new_vacancy_notifications` + `unsubscribe_subscriber` + `/preferences` unsubscribe control, added 5-min `useVacancyData` cache (`sessionStorage` + memory) and `assess_free_tier_usage` quota warnings (`backend/app/db/quota_monitor.py`), verified `ruff` + `38/38 pytest` + `eslint` + `tsc` + `26/26 vitest` + `17/17` static pages + all 8 live `--dry-run` portals, and published `FINAL_AUDIT_REPORT.md` (interactive Chrome DevTools smoke blocked on host `DevToolsActivePort`, CI secrets & rules push pending user). |
 
 ## Module 1 Checklist
 
@@ -91,3 +92,15 @@ Last Updated: 2026-12-02
 - [x] Confirm Next.js static export (`output: "export"` -> `frontend/out/`) & Firebase Hosting Spark plan compatibility
 - [x] Write beginner-friendly `DEPLOYMENT_GUIDE.md` covering Firebase, GitHub Secrets, Hosting deployment, crawler workflows, testing, and troubleshooting
 - [x] Add Module 8 verification tests (`backend/tests/test_module8_deployment.py`) and run full-repo checks
+
+## Module 9 Checklist
+
+- [x] Audit & test crawler live across all 8 official sources (`federal_psc`, `koshi_ppsc`, `madhesh_ppsc`, `bagmati_ppsc`, `gandaki_ppsc`, `lumbini_ppsc`, `karnali_ppsc`, `sudurpashchim_ppsc`) in `--dry-run` mode (`14.42s` discovery; `7.76s` federal PDFs; `16.85s` provincial PDFs)
+- [x] Expand & test Nepali classification rules (`RECOMMENDATION`, `पद संख्या`/`सङ्ख्या`, `दरखास्त दिने अन्तिम मिति`) and duplicate/scanned-PDF handling (`backend/tests/test_module9_qa.py`)
+- [x] Verify date processing (BS/AD, double-fee, ambiguity guard, expired vacancy exclusion from `run_deadline_reminders`)
+- [x] Add preference-matched `send_new_vacancy_notifications`, `unsubscribe_subscriber`, `unsubscribeUserAlerts`, and `/preferences` UI unsubscribe button
+- [x] Audit Firestore Security Rules (9 collections), secret hygiene in `frontend/src`, and `TelegramNotifier` token non-leakage
+- [x] Add 5-minute frontend feed cache (`useVacancyData.ts`) and `assess_free_tier_usage` free-tier monitor (`backend/app/db/quota_monitor.py`)
+- [x] Verify `ruff`, `pytest` (`38/38`), `eslint`, `tsc --noEmit`, `vitest` (`26/26`), and `next build` (`17/17` pages) after final code edits
+- [ ] Interactive live Chrome DevTools mobile/desktop smoke check (blocked on host by missing `DevToolsActivePort`; static HTTP `200` route delivery verified)
+- [x] Write honest production readiness audit report (`FINAL_AUDIT_REPORT.md`)
